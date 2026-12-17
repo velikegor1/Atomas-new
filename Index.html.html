@@ -1,0 +1,1270 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atomas Words</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; min-height: 100vh;
+    background: radial-gradient(circle at 50% 25%, #1d2b4f, #0b1020);
+    color: #e8ecff; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 12px 12px 40px; gap: 10px;
+  }
+  h1 { margin: 4px 0 0; font-size: 22px; }
+  #hud { display: flex; gap: 14px; font-size: 14px; opacity: .9; flex-wrap: wrap; justify-content: center; }
+  #hud b { color: #fff; }
+
+  #board {
+    position: relative; width: min(94vw, 440px); aspect-ratio: 1; border-radius: 50%;
+    background: radial-gradient(circle, #18234a 0%, #0f1730 70%);
+    box-shadow: 0 0 0 2px #2c3b73, inset 0 0 40px #000a;
+    cursor: pointer; touch-action: manipulation; --u: 4.4px;
+  }
+  .atom {
+    position: absolute; width: 13.5%; height: 13.5%; margin: -6.75% 0 0 -6.75%;
+    border-radius: 50%; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; color: #fff; font-weight: 700;
+    box-shadow: 0 2px 8px #0008, inset 0 -4px 8px #0004, inset 0 3px 6px #fff4;
+    transition: left .3s, top .3s, transform .3s, opacity .3s;
+    pointer-events: none; user-select: none; text-align: center;
+  }
+  .sym { line-height: 1; white-space: nowrap; }
+  .lvl { font-size: calc(var(--u) * 1.6); opacity: .75; line-height: 1.2; }
+  .atom.plus  { background: #fff !important; color: #1b2340; }
+  .atom.minus { background: #2a3566 !important; color: #fff; box-shadow: 0 2px 8px #0008, inset 0 0 0 2px #9fb4ff; }
+  .atom.black { background: radial-gradient(circle at 35% 30%, #3a3a46, #07070c) !important; color: #fff; box-shadow: 0 2px 8px #0008, inset 0 0 0 2px #c9c9d6; }
+
+  #center {
+    left: 50%; top: 50%; width: 22%; height: 22%; margin: -11% 0 0 -11%;
+    box-shadow: 0 0 24px #7f9bff66, inset 0 -4px 8px #0004, inset 0 3px 6px #fff4;
+  }
+  #center.minus { box-shadow: 0 0 24px #7f9bff66, inset 0 0 0 3px #9fb4ff; }
+  #center.black { box-shadow: 0 0 24px #ffffff55, inset 0 0 0 3px #c9c9d6; }
+  #center .lvl { font-size: calc(var(--u) * 2.2); }
+
+  #marker {
+    position: absolute; width: 5%; height: 5%; margin: -2.5% 0 0 -2.5%;
+    border: 2px dashed #7f9bff; border-radius: 50%; opacity: 0;
+    transition: opacity .15s, left .1s, top .1s; pointer-events: none;
+  }
+  #marker.big { width: 14.5%; height: 14.5%; margin: -7.25% 0 0 -7.25%; border-style: solid; }
+  @keyframes pulse { 0% { transform: scale(1); } 40% { transform: scale(1.4); } 100% { transform: scale(1); } }
+  .pulse { animation: pulse .4s; }
+
+  /* Всплывающее слово при слиянии */
+  #wordPop {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(.6);
+    width: max-content; max-width: 92%; padding: 12px 24px; border-radius: 18px; z-index: 5;
+    background: #ffffffee; color: #14204a; text-align: center;
+    box-shadow: 0 0 40px 8px #8fb0ffaa, 0 6px 24px #0008;
+    opacity: 0; pointer-events: none; transition: opacity .2s, transform .25s;
+  }
+  #wordPop.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  #wordPop .pw { font-weight: 800; white-space: nowrap; letter-spacing: .01em; }
+  #wordPop .pr {
+    margin-top: 6px; font-size: calc(var(--u) * 3.8); font-weight: 600; color: #3a56c5;
+    min-height: 1.2em; opacity: 0; transition: opacity .35s;
+  }
+  #wordPop .pr.show { opacity: 1; }
+
+  #nextLine { font-size: 15px; min-height: 22px; text-align: center; }
+  #hint { max-width: 440px; text-align: center; font-size: 13px; opacity: .7; margin: 0; line-height: 1.45; }
+  button {
+    background: #3a56c5; color: #fff; border: 0; border-radius: 10px;
+    padding: 10px 18px; font-size: 15px; cursor: pointer;
+  }
+  button:active { background: #2b429a; }
+
+  #legendTitle { font-size: 13px; opacity: .7; margin-top: 8px; }
+  #legend { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-width: 460px; }
+  .lg { background: #ffffff12; border-radius: 8px; padding: 4px 9px; font-size: 13px; }
+  .lg .dim { opacity: .6; }
+
+  #wp { width: 100%; max-width: 460px; margin-top: 14px; padding: 14px; background: #ffffff0d; border-radius: 14px; display: flex; flex-direction: column; gap: 8px; }
+  #wpTitle { font-size: 17px; font-weight: 700; }
+  #wpHelp { font-size: 12.5px; opacity: .65; line-height: 1.4; }
+  #wpCount { font-size: 13px; opacity: .9; }
+  #wpNote { font-size: 13px; color: #ffd166; line-height: 1.4; }
+  #wpNote:empty { display: none; }
+  #wpAddRow { display: flex; flex-direction: column; gap: 6px; }
+  #wpAdd {
+    width: 100%; min-height: 56px; resize: vertical; padding: 9px 12px; border-radius: 10px; border: 1px solid #3a56c5;
+    background: #0f1730; color: #e8ecff; font-size: 16px; font-family: inherit;
+  }
+  #wpAddBtn { padding: 9px 14px; font-size: 14px; align-self: flex-start; }
+  #wpSearch {
+    width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid #2c3b73;
+    background: #0f1730; color: #e8ecff; font-size: 16px;
+  }
+  #wpFilters { display: flex; gap: 6px; flex-wrap: wrap; }
+  #wpFilters button { padding: 6px 12px; font-size: 13px; background: #ffffff14; }
+  #wpFilters button.on { background: #3a56c5; }
+  #wpReset { margin-left: auto; }
+  #wpList { display: flex; flex-wrap: wrap; gap: 6px; max-height: 340px; overflow-y: auto; padding: 2px; }
+  .wd { background: #ffffff14; color: #e8ecff; border: 1px solid transparent; border-radius: 8px; padding: 5px 10px; font-size: 13px; text-align: left; }
+  .wd:active { background: #ffffff2a; }
+  .wd .ru { font-size: 11px; opacity: .55; margin-left: 5px; }
+  .wd.known { opacity: .5; border-color: #5fbf7f; }
+  .wd.known .en { text-decoration: line-through; }
+  .wd.mine { border-color: #7f9bff; }
+  .wd.off { opacity: .3; }
+  #wpCats { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  #wpCats button { padding: 6px 12px; font-size: 13px; background: #ffffff14; }
+  #wpCats button.on { background: #3a56c5; }
+  .wd .del { margin-left: 6px; padding: 0 3px; opacity: .7; font-weight: 700; }
+
+  #over {
+    position: fixed; inset: 0; background: #000a; display: flex;
+    align-items: center; justify-content: center; z-index: 10;
+  }
+  #over.hidden { display: none; }
+  #overBox {
+    background: #17214a; border-radius: 16px; padding: 22px 22px 20px; text-align: center;
+    width: min(92vw, 420px); max-height: 88vh; display: flex; flex-direction: column; gap: 8px;
+  }
+  #overBox h2 { margin: 0; }
+  #overBox p { margin: 0; }
+  #newRecord { color: #ffd166; font-weight: 700; }
+  #goWordsWrap { display: flex; flex-direction: column; gap: 6px; min-height: 0; text-align: left; }
+  #goTitle { font-size: 13px; opacity: .7; }
+  #goWords { overflow-y: auto; max-height: 38vh; background: #ffffff0d; border-radius: 10px; padding: 8px 10px; }
+  .gw { font-size: 14px; line-height: 1.5; }
+  .gw b { color: #fff; }
+  #overBox #again { margin-top: 6px; }
+</style>
+</head>
+<body>
+
+<h1 id="title"></h1>
+<div id="hud">
+  <span>Счёт: <b id="score">0</b></span>
+  <span>Рекорд: <b id="best">0</b></span>
+  <span>Атомов: <b id="count">0</b>/<span id="max"></span></span>
+  <span>Слов увидено: <b id="learned">0</b>/<span id="total"></span></span>
+</div>
+
+<div id="board">
+  <div id="marker"></div>
+  <div id="center" class="atom"></div>
+  <div id="wordPop"></div>
+</div>
+
+<div id="nextLine"></div>
+<p id="hint">Нажми на кольцо между атомами — центральный атом встанет туда. «+» сливает двух одинаковых соседей, и при каждом слиянии появляется английское слово, а через секунду — его перевод. «−» вытаскивает атом из кольца: нажми на нужный атом. Чёрный «+» сливает любых двух соседей, даже разных. Кольцо заполнилось — игра окончена.</p>
+<button id="restart">Новая игра</button>
+<div id="legendTitle">Последние слова</div>
+<div id="legend"></div>
+
+<div id="wp">
+  <div id="wpTitle">Мои слова</div>
+  <div id="wpHelp">Нажми на слово, которое уже знаешь, — оно перестанет выпадать при слиянии. Нажми ещё раз, чтобы вернуть.</div>
+  <div id="wpCount"></div>
+  <div id="wpCats">
+    <span style="font-size:13px;opacity:.7">Что учить:</span>
+    <button class="wpc on" data-c="b2">B2</button>
+    <button class="wpc on" data-c="c1">C1</button>
+    <button class="wpc on" data-c="ex">Выражения</button>
+  </div>
+  <div id="wpNote"></div>
+  <div id="wpAddRow">
+    <textarea id="wpAdd" placeholder="Свои слова, например: serendipity - счастливая случайность" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></textarea>
+    <button id="wpAddBtn">Добавить</button>
+  </div>
+  <div id="wpHelp2" style="font-size:12px;opacity:.55;line-height:1.4">Формат: «слово - перевод», можно и выражения: «break the ice - разрядить обстановку». Несколько — с новой строки или через «;». Без перевода тоже можно.</div>
+  <input id="wpSearch" type="text" placeholder="Поиск (по-английски или по-русски)" autocomplete="off" autocapitalize="none">
+  <div id="wpFilters">
+    <button class="wpf on" data-mode="all">Все</button>
+    <button class="wpf" data-mode="unknown">Не знаю</button>
+    <button class="wpf" data-mode="known">Знаю</button>
+    <button id="wpReset">Сбросить</button>
+  </div>
+  <div id="wpList"></div>
+</div>
+
+<div id="over" class="hidden">
+  <div id="overBox">
+    <h2>Игра окончена</h2>
+    <div id="newRecord" style="display:none">🏆 Новый рекорд!</div>
+    <p>Счёт: <b id="finalScore">0</b> · Рекорд: <b id="finalBest">0</b></p>
+    <div id="goWordsWrap">
+      <div id="goTitle">Слова этой игры (<span id="goCount">0</span>)</div>
+      <div id="goWords"></div>
+    </div>
+    <button id="again">Играть снова</button>
+  </div>
+</div>
+
+<script>
+/* =====================================================================
+   НАСТРОЙКИ — меняй здесь
+   ===================================================================== */
+
+const GAME_TITLE = "Atomas Words";
+
+// Элементы на атомах (как в обычной игре): уровень 1 = H, 2 = He, 3 = Li и т.д.
+// Можно заменить на любые свои значки. Если элементов не хватит — игра подставит E61, E62...
+const ELEMENTS = [
+  "H","He","Li","Be","B","C","N","O","F","Ne","Na","Mg","Al","Si","P","S","Cl","Ar","K","Ca",
+  "Sc","Ti","V","Cr","Mn","Fe","Co","Ni","Cu","Zn","Ga","Ge","As","Se","Br","Kr","Rb","Sr","Y","Zr",
+  "Nb","Mo","Tc","Ru","Rh","Pd","Ag","Cd","In","Sn","Sb","Te","I","Xe","Cs","Ba","La","Ce","Pr","Nd",
+];
+
+// Слова для заучивания: ["английское слово или выражение", "перевод"].
+// При каждом слиянии выпадает случайная запись из этих списков (по кругу, без повторов,
+// пока не покажутся все). Можно менять, добавлять и удалять строки.
+
+// Слова уровня B2
+const B2_RAW = [
+  ["abandon","покидать"],["absurd","абсурдный"],["abundant","обильный"],["accommodate","вмещать"],
+  ["accumulate","накапливать"],["acknowledge","признавать"],["acquire","приобретать"],["adapt","приспосабливаться"],
+  ["adequate","адекватный"],["adjacent","соседний"],["advocate","отстаивать"],["aggressive","агрессивный"],
+  ["alleged","предполагаемый"],["alter","изменять"],["ambiguous","двусмысленный"],["ambition","амбиции"],
+  ["anticipate","предвидеть"],["apparent","явный"],["appreciate","ценить"],["approach","подход"],
+  ["arbitrary","произвольный"],["assemble","собирать"],["assess","оценивать"],["assume","предполагать"],
+  ["assure","заверять"],["attain","добиваться"],["authentic","аутентичный"],["autonomy","автономия"],
+  ["bargain","выгодная сделка"],["bias","предвзятость"],["blunt","прямолинейный"],["boast","хвастаться"],
+  ["bold","дерзкий"],["boost","повышать"],["breakthrough","прорыв"],["brutal","жестокий"],
+  ["bureaucracy","бюрократия"],["cease","прекращаться"],["circumstance","обстоятельство"],["cite","цитировать"],
+  ["clarify","прояснять"],["cling","цепляться"],["coincide","совпадать"],["collapse","обрушиваться"],
+  ["commence","начинать"],["commitment","обязательство"],["compel","принуждать"],["compensate","компенсировать"],
+  ["compile","составлять"],["comprehensive","всесторонний"],["compromise","компромисс"],["conceal","скрывать"],
+  ["concept","концепция"],["concise","краткий"],["conclude","заключать"],["conduct","проводить"],
+  ["confine","ограничивать"],["conflict","конфликт"],["conscious","сознательный"],["consecutive","подряд идущий"],
+  ["consent","согласие"],["consistent","постоянный"],["constraint","ограничение"],["contempt","презрение"],
+  ["controversy","разногласие"],["convey","передавать"],["cope","совладать"],["cultivate","культивировать"],
+  ["decline","снижаться"],["dedicate","посвящать"],["deduce","делать вывод"],["defy","бросать вызов"],
+  ["deliberate","преднамеренный"],["dense","плотный"],["deprive","лишать"],["derive","извлекать"],
+  ["detect","обнаруживать"],["deteriorate","ухудшаться"],["devote","уделять"],["diminish","уменьшаться"],
+  ["discard","выбрасывать"],["discriminate","дискриминировать"],["dispute","спор"],["distinguish","различать"],
+  ["distort","искажать"],["diverse","разнообразный"],["dramatic","резкий"],["dwell","обитать"],
+  ["eliminate","устранять"],["embrace","принимать"],["emerge","возникать"],["emphasis","акцент"],
+  ["enable","давать возможность"],["endure","выносить"],["enforce","обеспечивать соблюдение"],["enhance","усиливать"],
+  ["enormous","громадный"],["ensure","гарантировать"],["entitle","давать право"],["erode","разрушаться"],
+  ["evaluate","анализировать"],["evolve","развиваться"],["exaggerate","преувеличивать"],["exceed","превышать"],
+  ["exclude","исключать"],["exhaust","истощать"],["exploit","эксплуатировать"],["expose","выставлять напоказ"],
+  ["extinct","вымерший"],["fabric","ткань"],["feasible","осуществимый"],["flaw","недостаток"],
+  ["flourish","процветать"],["fluctuate","колебаться"],["foster","способствовать"],["fragile","ломкий"],
+  ["frustrate","разочаровывать"],["fundamental","основополагающий"],["gratitude","признательность"],["grasp","постигать"],
+  ["harsh","суровый"],["hazard","опасность"],["hinder","мешать"],["hostile","враждебный"],
+  ["hypothesis","гипотеза"],["identical","идентичный"],["illusion","иллюзия"],["immense","необъятный"],
+  ["implement","внедрять"],["imply","подразумевать"],["impose","навязывать"],["inevitable","неизбежный"],
+  ["infer","умозаключать"],["inherit","наследовать"],["initiative","инициатива"],["innovation","нововведение"],
+  ["insight","проницательность"],["inspect","осматривать"],["integrate","интегрировать"],["integrity","целостность"],
+  ["intense","интенсивный"],["interfere","вмешиваться"],["interpret","истолковывать"],["intimate","близкий"],
+  ["intrude","вторгаться"],["justify","оправдывать"],["keen","увлечённый"],["legitimate","законный"],
+  ["liable","ответственный"],["likelihood","вероятность"],["magnitude","масштаб"],["maintain","содержать в порядке"],
+  ["manipulate","манипулировать"],["migrate","мигрировать"],["minimize","сводить к минимуму"],["mislead","вводить в заблуждение"],
+  ["modify","модифицировать"],["monitor","контролировать"],["motive","мотив"],["mutual","взаимный"],
+  ["neutral","нейтральный"],["notorious","печально известный"],["nurture","взращивать"],["obstacle","препятствие"],
+  ["obvious","очевидный"],["omit","пропускать"],["outcome","исход"],["outweigh","перевешивать"],
+  ["overcome","преодолевать"],["overwhelm","переполнять"],["paradox","парадокс"],["perceive","воспринимать"],
+  ["persist","упорствовать"],["perspective","точка зрения"],["persuade","уговаривать"],["plausible","правдоподобный"],
+  ["ponder","размышлять"],["precise","чёткий"],["predecessor","предшественник"],["prejudice","предубеждение"],
+  ["preserve","сохранять"],["prevail","преобладать"],["prohibit","запрещать"],["prominent","выдающийся"],
+  ["proportion","доля"],["prospect","перспектива"],["pursue","преследовать"],["rational","рациональный"],
+  ["reckon","полагать"],["reconcile","примирять"],["reflect","отражать"],["reinforce","укреплять"],
+  ["reluctant","неохотный"],["reliable","надёжный"],["reside","проживать"],["resilient","жизнестойкий"],
+  ["resolve","разрешать"],["restrain","сдерживать"],["retain","удерживать"],["reveal","раскрывать"],
+  ["reverse","менять на противоположное"],["rigid","негибкий"],["scarce","скудный"],["scope","охват"],
+  ["scrutiny","тщательная проверка"],["shallow","мелкий"],["shift","сдвиг"],["skeptical","скептический"],
+  ["spontaneous","спонтанный"],["stable","стабильный"],["stagnant","застойный"],["stimulate","стимулировать"],
+  ["strive","стремиться"],["subtle","тонкий"],["sufficient","достаточный"],["supreme","высший"],
+  ["suspend","приостанавливать"],["sustain","выдерживать"],["tackle","браться за"],["tangible","осязаемый"],
+  ["tedious","утомительный"],["tend","иметь тенденцию"],["tension","напряжение"],["terminate","завершать"],
+  ["thorough","тщательный"],["threshold","порог"],["trigger","вызывать"],["undergo","переживать"],
+  ["undermine","подрывать"],["universal","всеобщий"],["unveil","обнародовать"],["urge","призывать"],
+  ["utilise","использовать"],["vague","расплывчатый"],["valid","действительный"],["vast","обширный"],
+  ["vulnerable","уязвимый"],["whereas","тогда как"],["widespread","широко распространённый"],["withdraw","отзывать"],
+  ["witness","свидетель"],["yield","приносить"],["absorb","впитывать"],["abstract","абстрактный"],
+  ["accountable","подотчётный"],["accusation","обвинение"],["adjust","приспосабливать"],["administration","администрация"],
+  ["affect","влиять на"],["agenda","повестка дня"],["alliance","союз"],["allocate","распределять"],
+  ["ambitious","амбициозный"],["amend","вносить поправки"],["ancestor","предок"],["anonymous","анонимный"],
+  ["apology","извинение"],["applicant","заявитель"],["appoint","назначать"],["aspect","аспект"],
+  ["assignment","задание"],["associate","ассоциировать"],["assumption","допущение"],["attach","прикреплять"],
+  ["attendance","посещаемость"],["audit","аудит"],["awkward","неловкий"],["backlog","отставание"],
+  ["barrier","барьер"],["beneficial","полезный"],["betray","предавать"],["brief","краткий"],
+  ["broadcast","вещать"],["capacity","вместимость"],["cautious","осмотрительный"],["chronic","хронический"],
+  ["coherent","связный"],["commodity","товар"],["companion","спутник"],["complement","дополнять"],
+  ["complicated","запутанный"],["component","компонент"],["comprise","состоять из"],["consequence","последствие"],
+  ["considerable","значительный"],["consult","консультироваться"],["consume","потреблять"],["contradict","противоречить"],
+  ["contribute","вносить вклад"],["convenient","удобный"],["correspond","соответствовать"],["crucial","решающий"],
+  ["currency","валюта"],["deadline","крайний срок"],["decent","приличный"],["decisive","решительный"],
+  ["dedicated","преданный делу"],["delegate","делегировать"],["democracy","демократия"],["demonstrate","демонстрировать"],
+  ["depict","изображать"],["depression","депрессия"],["designate","определять"],["despair","отчаяние"],
+  ["destiny","судьба"],["diagnose","ставить диагноз"],["dilemma","дилемма"],["diplomatic","дипломатичный"],
+  ["disability","инвалидность"],["disaster","катастрофа"],["disclose","раскрывать информацию"],["discourage","отговаривать"],
+  ["discretion","усмотрение"],["disrupt","нарушать ход"],["distinct","отчётливый"],["distribute","раздавать"],
+  ["domestic","бытовой"],["dominate","доминировать"],["draft","черновик"],["drastic","радикальный"],
+  ["durable","прочный"],["eager","жаждущий"],["efficient","эффективный"],["elaborate","детально разрабатывать"],
+  ["eligible","имеющий право"],["embark","приступать"],["emphasise","подчёркивать"],["empirical","эмпирический"],
+  ["encounter","сталкиваться"],["endeavour","стараться"],["enrol","записываться"],["entertain","развлекать"],
+  ["enthusiasm","энтузиазм"],["entrepreneur","предприниматель"],["equip","оснащать"],["escalate","обостряться"],
+  ["establish","учреждать"],["estimate","оценка"],["ethical","этичный"],["exhibit","выставлять"],
+  ["expand","расширять"],["expertise","компетентность"],["explicit","недвусмысленный"],["facilitate","облегчать"],
+  ["fatal","смертельный"],["fierce","свирепый"],["finance","финансировать"],["flexible","гибкий"],
+  ["formulate","формулировать"],["fulfil","выполнять долг"],["gesture","жест"],["govern","управлять"],
+  ["gradual","постепенный"],["guarantee","гарантия"],["guideline","рекомендация"],["hardship","лишения"],
+  ["hence","следовательно"],["highlight","выделять"],["humble","смиренный"],["immune","невосприимчивый"],
+  ["impact","воздействие"],["implication","следствие"],["incentive","стимул"],["indicate","указывать"],
+  ["induce","побуждать"],["inflation","инфляция"],["inhabit","населять"],["initial","начальный"],
+  ["install","устанавливать"],["institution","учреждение"],["instruct","инструктировать"],["insurance","страхование"],
+  ["intention","намерение"],["interval","интервал"],["invest","инвестировать"],["isolate","изолировать"],
+  ["issue","вопрос"],["jeopardise","подвергать риску"],["landscape","ландшафт"],["layer","слой"],
+  ["lease","аренда"],["legacy","наследие"],["legislation","законодательство"],["leisure","досуг"],
+  ["licence","лицензия"],["likewise","аналогично"],["liberal","либеральный"],["literally","буквально"],
+  ["loan","заём"],["logical","логичный"],["lure","заманивать"],["mandatory","обязательный"],
+  ["marginal","незначительный"],["merchant","торговец"],["merely","всего лишь"],["mortgage","ипотека"],
+  ["municipal","муниципальный"],["nevertheless","тем не менее"],["norm","норма"],["notion","понятие"],
+  ["novel","новаторский"],["nuclear","ядерный"],["objective","цель"],["obligation","долг"],
+  ["occupation","род занятий"],["offence","правонарушение"],["ongoing","продолжающийся"],["opponent","противник"],
+  ["output","выпуск"],["overall","общий"],["oversee","надзирать"],["overtake","обгонять"],
+  ["pace","темп"],["parameter","параметр"],["participate","участвовать"],["partial","частичный"],
+  ["pending","ожидающий решения"],["permanent","бессрочный"],["permit","разрешать"],["phase","этап"],
+  ["phenomenon","явление"],["pioneer","первопроходец"],["policy","политика"],["portion","порция"],
+  ["portray","рисовать образ"],["pose","ставить вопрос"],["potential","потенциал"],["precedent","прецедент"],
+  ["predict","прогнозировать"],["preliminary","предварительный"],["premise","предпосылка"],["presume","допускать"],
+  ["pressure","давление на"],["primary","основной"],["priority","приоритет"],["procedure","процедура"],
+  ["proceed","приступать к"],["profound","глубокий"],["prompt","побуждать"],["property","имущество"],
+  ["proposal","предложение"],["proximity","близость"],["publish","публиковать"],["qualify","получить квалификацию"],
+  ["quote","цитата"],["radical","радикальный"],["random","случайный"],["ratio","соотношение"],
+  ["recession","спад"],["reform","реформа"],["refugee","беженец"],["regime","режим"],
+  ["register","регистрировать"],["regulate","регулировать"],["reject","отвергать"],["relevant","уместный"],
+  ["rely","полагаться"],["remedy","средство"],["render","предоставлять"],["renew","возобновлять"],
+  ["reputation","репутация"],["resemble","напоминать"],["resign","уходить в отставку"],["resource","ресурс"],
+  ["respond","отвечать"],["restore","восстанавливать"],["restrict","ограничивать"],["retail","розничная торговля"],
+  ["retire","уходить на пенсию"],["revenue","выручка"],["review","обзор"],["revise","пересматривать"],
+  ["reward","награда"],["ridiculous","нелепый"],["robust","крепкий"],["routine","рутина"],
+  ["salary","оклад"],["sanction","санкция"],["scheme","схема"],["sector","сектор"],
+  ["secure","надёжный"],["segment","сегмент"],["select","выбирать"],["senior","старший"],
+  ["sensitive","чувствительный"],["sequence","последовательность"],["severe","тяжёлый"],["shortage","дефицит"],
+  ["significant","значимый"],["simulate","моделировать"],["sole","единственный"],["sophisticated","искушённый"],
+  ["specific","конкретный"],["specify","уточнять"],["statistics","статистика"],["submit","подавать"],
+  ["subsequent","последующий"],["substantial","существенный"],["substitute","заменитель"],["succeed","преуспевать"],
+  ["suffer","страдать"],["summarise","резюмировать"],["supplement","дополнение"],["surplus","излишек"],
+  ["survey","опрос"],["suspicion","подозрение"],["sympathy","сочувствие"],["temporary","временный"],
+  ["tenant","арендатор"],["tentative","нерешительный"],["timid","робкий"],["tolerate","терпеть"],
+  ["toxic","токсичный"],["trace","след"],["trade","торговля"],["transaction","операция"],
+  ["transfer","переводить"],["transform","преобразовывать"],["transition","переход"],["transparent","прозрачный"],
+  ["trend","тенденция"],["trivial","пустяковый"],["ultimate","конечный"],["unify","объединять"],
+  ["upgrade","модернизировать"],["urban","городской"],["utility","коммунальная услуга"],["vacant","свободный"],
+  ["variable","переменная"],["variety","разнообразие"],["verify","проверять"],["viable","жизнеспособный"],
+  ["violate","нарушать"],["virtual","виртуальный"],["vital","жизненно важный"],["voluntary","добровольный"],
+  ["warrant","ордер"],["welfare","благосостояние"],["widen","расширять"],["wage","заработная плата"],
+];
+
+// Слова уровня C1
+const C1_RAW = [
+  ["aberration","отклонение"],["abide","придерживаться"],["abolish","отменять"],["abrupt","внезапный"],
+  ["accentuate","подчёркивать"],["acclaim","восхвалять"],["adamant","непреклонный"],["adversity","невзгоды"],
+  ["affiliate","присоединять"],["aftermath","последствия"],["alienate","отчуждать"],["allegation","голословное обвинение"],
+  ["allude","намекать"],["ambivalent","двойственный"],["amenable","сговорчивый"],["ample","обильный"],
+  ["analogy","аналогия"],["anecdote","забавный случай"],["annihilate","уничтожать"],["antagonise","настраивать против себя"],
+  ["apathy","безразличие"],["appease","умиротворять"],["arduous","тяжёлый"],["articulate","чётко выражать"],
+  ["ascertain","удостовериться"],["ascribe","приписывать"],["aspire","стремиться"],["astute","проницательный"],
+  ["attribute","свойство"],["audacious","отважный"],["augment","приумножать"],["austere","строгий"],
+  ["avid","заядлый"],["backlash","резкая реакция"],["banal","банальный"],["barren","бесплодный"],
+  ["belittle","умалять"],["benevolent","доброжелательный"],["besiege","осаждать"],["blatant","вопиющий"],
+  ["bleak","безрадостный"],["bolster","подкреплять"],["bombard","забрасывать"],["brevity","краткость"],
+  ["buoyant","бодрый"],["camouflage","маскировка"],["candid","откровенный"],["capitalise","извлекать выгоду"],
+  ["catalyst","катализатор"],["caustic","едкий"],["censure","порицание"],["chaos","хаос"],
+  ["cherish","лелеять"],["clandestine","тайный"],["coalition","коалиция"],["cogent","убедительный"],
+  ["collaborate","сотрудничать"],["commemorate","отмечать память"],["commend","хвалить"],["complacent","самодовольный"],
+  ["composure","самообладание"],["concede","уступать"],["concurrent","одновременный"],["condemn","осуждать"],
+  ["condone","потворствовать"],["confer","совещаться"],["confront","столкнуться лицом к лицу"],["congenial","приятный по духу"],
+  ["connotation","коннотация"],["consensus","консенсус"],["consolidate","объединять"],["conspicuous","бросающийся в глаза"],
+  ["constitute","составлять"],["contend","утверждать"],["contentious","спорный"],["contingent","зависящий от"],
+  ["convene","созывать"],["convoluted","запутанный"],["corroborate","подтверждать фактами"],["counterpart","коллега-аналог"],
+  ["covert","скрытый"],["credible","правдоподобный"],["culminate","достигать кульминации"],["curtail","урезать"],
+  ["cynical","циничный"],["debilitate","ослаблять"],["decipher","расшифровывать"],["decree","указ"],
+  ["deem","считать"],["default","по умолчанию"],["deference","почтение"],["defer","откладывать"],
+  ["degrade","унижать"],["delusion","заблуждение"],["demeanour","манера держаться"],["denote","обозначать"],
+  ["deplete","иссякать"],["deplore","сожалеть"],["deride","высмеивать"],["desolate","заброшенный"],
+  ["detached","отстранённый"],["detriment","ущерб"],["deviate","отклоняться"],["devious","коварный"],
+  ["devout","набожный"],["dexterity","ловкость"],["dichotomy","дихотомия"],["diligent","усердный"],
+  ["discern","распознавать"],["discrepancy","расхождение"],["disdain","пренебрежение"],["disparage","принижать"],
+  ["disparity","неравенство"],["dispel","развеивать"],["disperse","рассеиваться"],["disposition","склонность"],
+  ["dissent","несогласие"],["dissipate","рассеивать"],["distil","извлекать суть"],["diversify","разнообразить"],
+  ["divulge","разглашать"],["dogmatic","догматичный"],["dormant","дремлющий"],["dubious","сомнительный"],
+  ["dynamic","динамичный"],["eccentric","эксцентричный"],["eclectic","эклектичный"],["elicit","вызывать ответ"],
+  ["eloquent","красноречивый"],["elusive","неуловимый"],["emanate","исходить"],["embody","воплощать"],
+  ["emulate","подражать"],["encompass","охватывать"],["endorse","поддерживать публично"],["enigma","загадка"],
+  ["enlighten","просвещать"],["entail","влечь за собой"],["envisage","представлять себе"],["ephemeral","мимолётный"],
+  ["epitome","воплощение"],["equitable","равноправный"],["eradicate","искоренять"],["erratic","непредсказуемый"],
+  ["esteem","уважение"],["evade","уклоняться"],["evoke","пробуждать"],["exacerbate","усугублять"],
+  ["exemplify","служить примером"],["exempt","освобождённый"],["exert","прилагать усилие"],["exhaustive","исчерпывающий"],
+  ["exhilarating","захватывающий"],["exonerate","снимать вину"],["expedite","ускорять"],["extravagant","экстравагантный"],
+  ["extrapolate","экстраполировать"],["facade","фасад"],["fallacy","ошибочное мнение"],["fastidious","придирчивый"],
+  ["fathom","понять суть"],["feeble","немощный"],["fervent","пылкий"],["fickle","непостоянный"],
+  ["fidelity","верность"],["flamboyant","яркий"],["fleeting","быстротечный"],["forfeit","лишаться права"],
+  ["formidable","грозный"],["forthcoming","предстоящий"],["fragmentary","отрывочный"],["frugal","бережливый"],
+  ["furtive","украдкой"],["futile","тщетный"],["galvanise","подстёгивать"],["gauge","оценивать"],
+  ["gregarious","общительный"],["grievance","обида"],["gullible","доверчивый"],["hallmark","отличительная черта"],
+  ["haphazard","беспорядочный"],["harbour","таить"],["haven","убежище"],["heed","прислушиваться"],
+  ["hierarchy","иерархия"],["hone","оттачивать"],["hurdle","барьер"],["hypocrisy","лицемерие"],
+  ["idiosyncrasy","причуда"],["imminent","неминуемый"],["impartial","беспристрастный"],["impeccable","безупречный"],
+  ["impede","препятствовать"],["imperative","настоятельная необходимость"],["impetus","импульс"],["implicit","подразумеваемый"],
+  ["impromptu","импровизированный"],["inadvertent","непреднамеренный"],["incessant","непрерывный"],["incline","склонять"],
+  ["incompatible","несовместимый"],["incongruous","несоответствующий"],["incur","навлекать на себя"],["indifferent","безразличный"],
+  ["indigenous","коренной"],["indispensable","незаменимый"],["indulge","потакать"],["inept","неумелый"],
+  ["inertia","инерция"],["infamous","пресловутый"],["infiltrate","проникать"],["ingenious","изобретательный"],
+  ["inherent","присущий"],["inhibit","тормозить"],["innate","врождённый"],["innocuous","безвредный"],
+  ["insatiable","ненасытный"],["insidious","подспудный"],["instigate","провоцировать"],["intact","нетронутый"],
+  ["intricate","замысловатый"],["intrigue","интриговать"],["intuitive","интуитивный"],["inundate","заваливать"],
+  ["invoke","ссылаться на"],["irrevocable","бесповоротный"],["jeopardy","опасность"],["jubilant","ликующий"],
+  ["juxtapose","сопоставлять"],["lament","оплакивать"],["latent","латентный"],["lavish","роскошный"],
+  ["lenient","снисходительный"],["leverage","рычаг влияния"],["lucrative","прибыльный"],["ludicrous","нелепый до смешного"],
+  ["lucid","ясный"],["meagre","жалкий"],["meticulous","дотошный"],["mitigate","смягчать"],
+  ["momentous","знаменательный"],["monotonous","монотонный"],["mundane","будничный"],["mystify","озадачивать"],
+  ["negligent","небрежный"],["nonchalant","беззаботный"],["nostalgia","ностальгия"],["nuance","нюанс"],
+  ["oblivious","не замечающий"],["obscure","неясный"],["obsolete","устаревший"],["ominous","зловещий"],
+  ["onset","начало"],["opaque","непрозрачный"],["ostensible","мнимый"],["ostracise","бойкотировать"],
+  ["pamper","баловать"],["paramount","первостепенный"],["partisan","сторонник"],["pathetic","жалкий"],
+  ["penchant","склонность"],["perpetual","вечный"],["pertinent","относящийся к делу"],["pervasive","всепроникающий"],
+  ["pessimistic","пессимистичный"],["pitfall","подводный камень"],["placid","безмятежный"],["plight","бедственное положение"],
+  ["poignant","пронзительный"],["pragmatic","прагматичный"],["precarious","шаткий"],["precede","предшествовать"],
+  ["preclude","предотвращать"],["predominant","преобладающий"],["preposterous","возмутительно нелепый"],["prerogative","прерогатива"],
+  ["presumably","по-видимому"],["pretext","предлог"],["prevalent","распространённый"],["proficient","искусный"],
+  ["prolific","плодовитый"],["prone","склонный"],["propensity","предрасположенность"],["prudent","благоразумный"],
+  ["quaint","причудливый"],["qualm","угрызение"],["quest","поиски"],["rampant","необузданный"],
+  ["rebuke","упрёк"],["recede","отступать"],["reciprocal","ответный"],["reclaim","возвращать"],
+  ["redundant","избыточный"],["refrain","воздерживаться"],["refute","опровергать"],["relentless","неумолимый"],
+  ["relinquish","отказываться от"],["remorse","раскаяние"],["renounce","отрекаться"],["repercussion","отголосок"],
+  ["replenish","пополнять"],["reprimand","выговор"],["repudiate","отвергать"],["resent","негодовать"],
+  ["resolute","решительный"],["retaliate","отвечать тем же"],["retrieve","извлекать"],["revere","чтить"],
+  ["rhetoric","риторика"],["rigorous","строгий"],["ruthless","безжалостный"],["scant","скудный"],
+  ["scrupulous","добросовестный"],["scrutinise","пристально изучать"],["seclusion","уединение"],["sedentary","сидячий"],
+  ["serene","ясный и спокойный"],["sever","разрывать"],["shrewd","сметливый"],["simultaneous","синхронный"],
+  ["sluggish","вялый"],["solitary","одинокий"],["sombre","мрачный"],["sporadic","эпизодический"],
+  ["squander","растрачивать"],["staunch","стойкий"],["stigma","клеймо"],["stipulate","оговаривать"],
+  ["stringent","жёсткий"],["subdue","подавлять"],["subordinate","подчинённый"],["subsidise","субсидировать"],
+  ["substantiate","обосновывать"],["succinct","лаконичный"],["succumb","поддаваться"],["superficial","поверхностный"],
+  ["superfluous","излишний"],["supersede","вытеснять"],["surmise","предполагать"],["susceptible","восприимчивый"],
+  ["tarnish","запятнать"],["tenacious","упорный"],["tenuous","слабый"],["thrive","пышно расти"],
+  ["thwart","срывать"],["tolerant","терпимый"],["transient","преходящий"],["turbulent","бурный"],
+  ["ubiquitous","вездесущий"],["unanimous","единодушный"],["uncanny","жуткий"],["underscore","подчёркивать"],
+  ["unprecedented","беспрецедентный"],["unscrupulous","беспринципный"],["upheaval","потрясение"],["vanquish","побеждать"],
+  ["verbose","многословный"],["versatile","разносторонний"],["vindicate","реабилитировать"],["virtuous","добродетельный"],
+  ["volatile","нестабильный"],["wary","осторожный"],["whimsical","причудливый"],["wholesome","здоровый"],
+  ["wield","владеть"],["withstand","выдерживать"],["wrath","гнев"],["zealous","ревностный"],
+  ["abate","ослабевать"],["abdicate","отрекаться от престола"],["abhor","ненавидеть"],["abyss","бездна"],
+  ["acquit","оправдывать"],["acumen","проницательность"],["admonish","предостерегать"],["adhere","придерживаться"],
+  ["adjourn","откладывать заседание"],["adroit","ловкий"],["aggravate","усугублять"],["alleviate","облегчать"],
+  ["amalgamate","сливать"],["ameliorate","улучшать"],["amiable","дружелюбный"],["animosity","вражда"],
+  ["anomaly","аномалия"],["antiquated","устаревший"],["arbitrate","выступать посредником"],["ardent","пылкий"],
+  ["arrogant","высокомерный"],["ascend","восходить"],["assuage","смягчать боль"],["astound","поражать"],
+  ["atrocity","зверство"],["auspicious","благоприятный"],["authoritative","авторитетный"],["autocratic","самодержавный"],
+  ["aversion","отвращение"],["bestow","даровать"],["blunder","грубая ошибка"],["bureaucratic","бюрократический"],
+  ["cajole","уговаривать лестью"],["calamity","бедствие"],["callous","бессердечный"],["candour","откровенность"],
+  ["capricious","капризный"],["captivate","пленять"],["cascade","каскад"],["chagrin","досада"],
+  ["charisma","обаяние"],["circumvent","обходить"],["coerce","принуждать"],["colossal","колоссальный"],
+  ["commiserate","сочувствовать"],["compassion","сострадание"],["compliant","послушный"],["conducive","способствующий"],
+  ["conformity","соответствие"],["conjecture","догадка"],["consecrate","освящать"],["contemplate","созерцать"],
+  ["contrive","придумывать"],["conundrum","головоломка"],["cordial","радушный"],["corrupt","продажный"],
+  ["covet","жаждать"],["crave","страстно желать"],["cumbersome","громоздкий"],["cunning","хитрый"],
+  ["daunting","пугающий"],["dearth","нехватка"],["debacle","крах"],["decadent","упадочный"],
+  ["decorum","приличие"],["defiant","дерзкий"],["deft","проворный"],["deplorable","плачевный"],
+  ["depravity","порочность"],["despise","презирать"],["despondent","унылый"],["destitute","нищий"],
+  ["deter","удерживать от"],["devastate","опустошать"],["diffident","робкий"],["digress","отклоняться от темы"],
+  ["dilapidated","обветшалый"],["discreet","сдержанный"],["disgruntled","недовольный"],["disillusion","разочарование"],
+  ["dismal","унылый"],["disseminate","распространять"],["dwindle","сокращаться"],["earnest","искренний"],
+  ["ebb","упадок"],["edifying","поучительный"],["efface","стирать"],["egregious","вопиющий"],
+  ["elated","ликующий"],["elude","ускользать"],["emancipate","освобождать"],["embellish","приукрашивать"],
+  ["eminent","выдающийся"],["empathy","сопереживание"],["enchant","очаровывать"],["endow","наделять"],
+  ["enmity","вражда"],["ensue","следовать"],["entrench","укоренять"],["equivocal","двусмысленный"],
+  ["erudite","эрудированный"],["espouse","поддерживать идею"],["exalt","превозносить"],["excruciating","мучительный"],
+  ["exemplary","образцовый"],["exhort","увещевать"],["exodus","массовый отъезд"],["expedient","целесообразный"],
+  ["exquisite","изысканный"],["extol","восхвалять"],["exuberant","брызжущий энергией"],["fanatic","фанатик"],
+  ["ferocious","яростный"],["fiasco","провал"],["flagrant","вопиющий"],["fluent","беглый"],
+  ["foresight","предвидение"],["frail","хрупкий"],["frenzy","исступление"],["fruitful","плодотворный"],
+  ["gallant","галантный"],["garrulous","болтливый"],["genial","добродушный"],["grandiose","грандиозный"],
+  ["gratify","удовлетворять"],["grim","мрачный"],["grudge","обида"],["haggard","измождённый"],
+  ["hamper","затруднять"],["haughty","надменный"],["hazardous","рискованный"],["heinous","гнусный"],
+  ["heterogeneous","разнородный"],["hindsight","ретроспектива"],["hoax","мистификация"],["homogeneous","однородный"],
+  ["hostility","враждебность"],["humane","гуманный"],["humiliate","унижать"],["hysterical","истеричный"],
+  ["illicit","незаконный"],["illuminate","освещать"],["immaculate","безупречный"],["immerse","погружать"],
+  ["impartiality","беспристрастность"],["impending","надвигающийся"],["imperil","подвергать опасности"],["impertinent","дерзкий"],
+  ["implore","умолять"],["impulsive","импульсивный"],["inaugurate","открывать торжественно"],["incite","подстрекать"],
+  ["inclusive","всеобъемлющий"],["incoherent","бессвязный"],["incredulous","недоверчивый"],["indict","предъявлять обвинение"],
+  ["indolent","ленивый"],["infallible","безошибочный"],["infringe","нарушать права"],["ingrained","укоренившийся"],
+  ["inhospitable","негостеприимный"],["insolent","наглый"],["insular","замкнутый"],["integral","неотъемлемый"],
+  ["interim","временный"],["intimidate","запугивать"],["intrepid","бесстрашный"],["inviolable","нерушимый"],
+  ["irate","разгневанный"],["irksome","досадный"],["irreparable","непоправимый"],["jaded","пресыщенный"],
+  ["jovial","весёлый"],["judicious","здравомыслящий"],["lacklustre","тусклый"],["languid","томный"],
+  ["laudable","похвальный"],["lethargic","вялый"],["levity","легкомыслие"],["lofty","возвышенный"],
+  ["lurid","кричащий"],["magnanimous","великодушный"],["malicious","злонамеренный"],["malleable","податливый"],
+  ["mediocre","посредственный"],["meddle","вмешиваться"],["melancholy","грусть"],["mercenary","корыстный"],
+  ["mirth","веселье"],["misconception","заблуждение"],["naive","наивный"],["novice","новичок"],
+  ["obnoxious","противный"],
+];
+
+// Устойчивые выражения, идиомы, фразовые глаголы
+const EXPR_RAW = [
+  ["break the ice","разрядить обстановку"],["once in a blue moon","очень редко"],["a blessing in disguise","нет худа без добра"],["cost an arm and a leg","стоить целое состояние"],
+  ["let the cat out of the bag","проболтаться"],["spill the beans","выдать секрет"],["on the ball","быть на высоте"],["call it a day","закончить на сегодня"],
+  ["get the hang of","освоиться с"],["in the long run","в конечном счёте"],["on the other hand","с другой стороны"],["as a matter of fact","на самом деле"],
+  ["take it for granted","принимать как должное"],["keep an eye on","присматривать за"],["make up your mind","определиться"],["give it a shot","попробовать"],
+  ["bite the bullet","стиснуть зубы"],["burn the midnight oil","работать допоздна"],["cut corners","халтурить"],["face the music","отвечать за последствия"],
+  ["get out of hand","выйти из-под контроля"],["go the extra mile","сделать больше, чем нужно"],["hit the nail on the head","попасть в точку"],["in a nutshell","в двух словах"],
+  ["jump the gun","поспешить"],["miss the boat","упустить шанс"],["on the verge of","на грани"],["out of the blue","как гром среди ясного неба"],
+  ["play it by ear","действовать по обстановке"],["pull someone's leg","разыгрывать кого-то"],["see eye to eye","сходиться во взглядах"],["sit on the fence","занимать нейтральную позицию"],
+  ["the last straw","последняя капля"],["throw in the towel","сдаться"],["turn a blind eye","закрывать глаза на"],["up in the air","не решено"],
+  ["wrap up","завершать"],["bring up","поднимать тему"],["carry out","выполнять"],["come across","наткнуться на"],
+  ["figure out","разобраться"],["set up","основывать"],["take after","быть похожим на"],["take advantage of","воспользоваться"],
+  ["in charge of","отвечающий за"],["on behalf of","от имени"],["for the sake of","ради"],["in terms of","с точки зрения"],
+  ["as far as I know","насколько мне известно"],["come to think of it","если подумать"],["it goes without saying","само собой разумеется"],["lose track of time","потерять счёт времени"],
+  ["catch up on","наверстать"],["back to square one","вернуться к началу"],["the ball is in your court","теперь твой ход"],["a drop in the ocean","капля в море"],
+  ["kill two birds with one stone","убить двух зайцев одним ударом"],["better late than never","лучше поздно, чем никогда"],["beat around the bush","ходить вокруг да около"],["in the same boat","в одной лодке"],
+  ["the elephant in the room","замалчиваемая проблема"],["cross that bridge when we come to it","решать проблемы по мере их появления"],["actions speak louder than words","дела говорят громче слов"],["back up","поддержать"],
+  ["break down","сломаться"],["break in","вломиться"],["break out","вспыхнуть"],["bring about","вызвать"],
+  ["bring down","свергнуть"],["call off","отменить"],["calm down","успокоиться"],["carry on","продолжать"],
+  ["check in","зарегистрироваться"],["check out","выписаться"],["cheer up","подбодрить"],["clear up","прояснить"],
+  ["come up with","придумать"],["count on","рассчитывать на"],["cut back on","сократить расходы на"],["cut off","отключить"],
+  ["deal with","иметь дело с"],["dig into","вникнуть"],["drop by","заглянуть"],["drop out","бросить учёбу"],
+  ["end up","оказаться в итоге"],["fall apart","разваливаться"],["fall behind","отстать"],["fall for","поддаться на"],
+  ["fill in","заполнить"],["find out","выяснить"],["follow up","довести до конца"],["get across","донести мысль"],
+  ["get around","обойти"],["get away with","сойти с рук"],["get by","перебиваться"],["get over","оправиться от"],
+  ["get through","пережить"],["go through","пройти через"],["hand in","сдать"],["hand out","раздавать"],
+  ["hang on","подождать"],["hold back","сдерживать"],["hold on","держаться"],["hold up","задержать"],
+  ["keep up with","не отставать от"],["kick off","начать"],["let down","подвести"],["look after","присматривать за"],
+  ["look into","изучить"],["look up to","уважать"],["make up for","компенсировать"],["mess up","испортить"],
+  ["miss out on","упустить"],["move on","двигаться дальше"],["open up","открыться"],["pass away","скончаться"],
+  ["pass out","потерять сознание"],["pay off","окупиться"],["pick up","подхватить"],["point out","указать на"],
+  ["pull off","провернуть"],["pull through","выкарабкаться"],["put up with","мириться с"],["reach out","обратиться за помощью"],
+  ["rule out","исключить"],["run into","случайно встретить"],["sort out","уладить"],["stand for","означать"],
+  ["stand out","выделяться"],["stand up for","отстаивать"],["step down","уйти с поста"],["stick to","придерживаться"],
+  ["take on","взяться за"],["take over","перенять управление"],["take up","увлечься"],["talk someone into","уговорить"],
+  ["team up","объединиться"],["tell off","отчитать"],["think over","обдумать"],["throw away","выбросить"],
+  ["turn out","оказаться"],["turn up","появиться"],["wear out","износить"],["wind up","оказаться в итоге"],
+  ["work on","работать над"],["write down","записать"],["back out","пойти на попятную"],["blow up","взорваться"],
+  ["boil down to","сводиться к"],["branch out","расширять деятельность"],["bump into","столкнуться с"],["burn out","выгореть"],
+  ["call for","требовать"],["chip in","скинуться"],["come down with","заболеть"],["come through","не подвести"],
+  ["crack down on","пресекать"],["dawn on","осенить"],["dwell on","зацикливаться на"],["fall through","сорваться"],
+  ["fend off","отражать"],["fizzle out","сойти на нет"],["flesh out","детализировать"],["get at","намекать на"],
+  ["give in","уступать"],["go along with","соглашаться с"],["hit on","осенило"],["iron out","уладить"],
+  ["lay off","уволить"],["level with","быть откровенным с"],["look down on","смотреть свысока"],["make out","разобрать"],
+  ["own up","признаться"],["phase out","постепенно прекращать"],["play down","преуменьшать"],["pop up","внезапно появиться"],
+  ["scale back","сократить масштаб"],["shake up","встряхнуть"],["show off","хвастаться"],["shrug off","отмахнуться"],
+  ["slip up","оплошать"],["snap out of","взять себя в руки"],["spell out","разъяснить"],["stem from","происходить от"],
+  ["stock up on","запасаться"],["sum up","подвести итог"],["tap into","задействовать"],["tone down","смягчить"],
+  ["touch on","коснуться"],["track down","выследить"],["wipe out","уничтожить"],["zero in on","сосредоточиться на"],
+  ["be on the same page","быть на одной волне"],["back to the drawing board","начать с нуля"],["bite off more than you can chew","взять на себя слишком много"],["burn bridges","сжигать мосты"],
+  ["by the book","строго по правилам"],["call the shots","командовать"],["catch someone off guard","застать врасплох"],["clear the air","прояснить отношения"],
+  ["come clean","признаться начистоту"],["cut to the chase","перейти к делу"],["drive someone up the wall","выводить из себя"],["easier said than done","легко сказать"],
+  ["get cold feet","струсить"],["get the ball rolling","дать ход делу"],["give someone the benefit of the doubt","трактовать в чью-то пользу"],["go back on your word","нарушить слово"],
+  ["hang in there","держаться"],["have a lot on your plate","быть очень занятым"],["hit the ground running","сразу взяться за дело"],["in hot water","в неприятностях"],
+  ["in the red","в долгах"],["keep your chin up","не унывать"],["learn the ropes","освоиться"],["leave no stone unturned","сделать всё возможное"],
+  ["lose your temper","вспылить"],["make ends meet","сводить концы с концами"],["make a long story short","короче говоря"],["not my cup of tea","не по мне"],
+  ["on the same wavelength","на одной волне"],["once and for all","раз и навсегда"],["out of the question","исключено"],["pay through the nose","сильно переплатить"],
+  ["pull strings","использовать связи"],["put your foot down","проявить твёрдость"],["rain on someone's parade","испортить кому-то радость"],["rule of thumb","практическое правило"],
+  ["run in the family","быть семейной чертой"],["save face","сохранить лицо"],["take with a grain of salt","относиться скептически"],["the tip of the iceberg","вершина айсберга"],
+  ["through thick and thin","и в горе и в радости"],["tie the knot","пожениться"],["touch base","связаться"],["walk on eggshells","ходить на цыпочках"],
+  ["water under the bridge","дело прошлое"],["wear many hats","совмещать роли"],["with flying colours","блестяще"],["worth your while","стоит усилий"],
+  ["you can say that again","ещё бы"],["a win-win situation","выгодно обеим сторонам"],["against the clock","в цейтноте"],["ahead of schedule","раньше срока"],
+  ["all in all","в целом"],["at the end of the day","в конечном итоге"],["at stake","на кону"],["behind the scenes","за кулисами"],
+  ["beyond a shadow of a doubt","вне всякого сомнения"],["by and large","по большей части"],["by all means","конечно"],["by far","с большим отрывом"],
+  ["for the time being","пока что"],["hands down","безоговорочно"],["in the nick of time","в последний момент"],["in the meantime","тем временем"],
+  ["on a regular basis","регулярно"],["on the whole","в целом"],["to some extent","в некоторой степени"],["to make matters worse","что ещё хуже"],
+  ["as a result","в результате"],["as long as","при условии что"],["as opposed to","в отличие от"],["contrary to","вопреки"],
+  ["for instance","например"],["in addition to","в дополнение к"],["in case of","в случае"],["in favour of","в пользу"],
+  ["in light of","в свете"],["in particular","в частности"],["in response to","в ответ на"],["in spite of","несмотря на"],
+  ["in the event of","в случае"],["with regard to","относительно"],["with the exception of","за исключением"],["on account of","из-за"],
+  ["on the grounds that","на том основании что"],["to a large extent","в значительной степени"],["take into account","принимать во внимание"],["take into consideration","учитывать"],
+  ["come to terms with","смириться с"],["get to the bottom of","докопаться до сути"],["have second thoughts","сомневаться"],["keep track of","отслеживать"],
+  ["lose touch","потерять связь"],["make a difference","иметь значение"],["make the most of","извлечь максимум"],["play a role","играть роль"],
+  ["pay attention to","обращать внимание на"],["put emphasis on","делать акцент на"],["set an example","подавать пример"],["shed light on","пролить свет на"],
+  ["take a risk","рисковать"],["take responsibility","брать ответственность"],["take the initiative","проявить инициативу"],["weigh the pros and cons","взвесить все за и против"],
+  ["draw a conclusion","сделать вывод"],["reach a compromise","достичь компромисса"],["meet the deadline","уложиться в срок"],["run a business","вести бизнес"],
+  ["make a living","зарабатывать на жизнь"],["break the news","сообщить новость"],["break a promise","нарушить обещание"],["keep a secret","хранить секрет"],
+  ["raise awareness","повышать осведомлённость"],["raise a concern","высказать беспокойство"],["lodge a complaint","подать жалобу"],["reach a decision","прийти к решению"],
+  ["come to a conclusion","прийти к выводу"],["pose a threat","представлять угрозу"],["strike a balance","найти баланс"],["bear in mind","иметь в виду"],
+  ["give rise to","порождать"],["fall short of","не дотягивать до"],["live up to","оправдывать ожидания"],["look on the bright side","смотреть на вещи позитивно"],
+  ["speak your mind","высказать своё мнение"],["stand your ground","стоять на своём"],["take it easy","не напрягайся"],["think outside the box","мыслить нестандартно"],
+  ["jump to conclusions","делать поспешные выводы"],["turn over a new leaf","начать с чистого листа"],["add insult to injury","усугубить обиду"],["a matter of life and death","вопрос жизни и смерти"],
+  ["at your own risk","на свой страх и риск"],["for what it's worth","как бы то ни было"],["if I were you","на твоём месте"],["it's up to you","решать тебе"],
+  ["no strings attached","без всяких условий"],["off the record","неофициально"],["on second thought","подумав ещё раз"],["out of order","не работает"],
+  ["to the best of my knowledge","насколько мне известно"],["I couldn't agree more","полностью согласен"],["I beg to differ","позволю себе не согласиться"],["point taken","принято"],
+  ["fair enough","справедливо"],["that makes sense","это логично"],["it slipped my mind","вылетело из головы"],["I'm swamped","я завален делами"],
+  ["let me get back to you","я вам отвечу позже"],["keep me posted","держи меня в курсе"],["sorry to bother you","извините за беспокойство"],["thanks in advance","заранее спасибо"],
+  ["I appreciate it","ценю это"],["no hard feelings","без обид"],["make yourself at home","чувствуй себя как дома"],["help yourself","угощайся"],
+  ["it's on me","я угощаю"],["split the bill","разделить счёт"],["keep the change","сдачи не надо"],["I'll take a rain check","перенесём на потом"],
+  ["a long shot","маловероятный шанс"],["a close call","на волоске"],["a tough call","трудный выбор"],["at a loss","в замешательстве"],
+  ["at odds with","в разногласии с"],["in the pipeline","в разработке"],["on the rise","растёт"],["on the brink of","на грани"],
+  ["out of touch","оторванный от реальности"],["under pressure","под давлением"],["under control","под контролем"],["up to date","актуальный"],
+  ["off the top of my head","навскидку"],["on top of that","вдобавок к этому"],["the bottom line","суть дела"],["a vicious circle","порочный круг"],
+  ["a gut feeling","предчувствие"],["a pain in the neck","головная боль"],["a red flag","тревожный сигнал"],["the big picture","общая картина"],
+  ["a steep learning curve","сложное обучение"],["a hot topic","острая тема"],["a double-edged sword","палка о двух концах"],["a golden opportunity","золотая возможность"],
+  ["a turning point","переломный момент"],["a slippery slope","скользкая дорожка"],["a fine line","тонкая грань"],["a grey area","серая зона"],
+  ["common ground","точки соприкосновения"],["food for thought","пища для размышлений"],["a stroke of luck","удача"],["the upper hand","преимущество"],
+  ["word of mouth","сарафанное радио"],["peace of mind","душевное спокойствие"],["state of the art","передовой"],["trial and error","метод проб и ошибок"],
+  ["rank and file","рядовые"],["pros and cons","за и против"],["ups and downs","взлёты и падения"],["odds and ends","всякая всячина"],
+  ["safe and sound","целый и невредимый"],["sick and tired of","сыт по горло"],["bits and pieces","обрывки"],["give and take","взаимные уступки"],
+  ["time and again","неоднократно"],["now and then","время от времени"],["I'm all ears","я весь внимание"],["you've got a point","ты прав"],
+  ["to cut a long story short","короче говоря"],["as a rule","как правило"],["for the sake of argument","для примера"],["to put it mildly","мягко говоря"],
+  ["needless to say","нечего и говорить"],["to tell you the truth","по правде говоря"],["mind you","заметь"],["be that as it may","как бы то ни было"],
+  ["having said that","тем не менее"],["that being said","при этом"],["all things considered","всё взвесив"],["more often than not","чаще всего"],
+  ["the other way round","наоборот"],["at first glance","на первый взгляд"],["in retrospect","оглядываясь назад"],["in all likelihood","по всей вероятности"],
+  ["for the most part","по большей части"],["sooner rather than later","чем скорее, тем лучше"],["to a certain degree","до определённой степени"],["when it comes to","когда дело доходит до"],
+  ["as far as I'm concerned","что касается меня"],["if it's not too much trouble","если не затруднит"],["would you mind","вы не возражаете"],["I was wondering if","я хотел бы узнать"],
+  ["could you possibly","не могли бы вы"],["I'm afraid that","боюсь что"],["with all due respect","при всём уважении"],["no offence","без обид"],
+  ["don't get me wrong","не пойми меня неправильно"],["I see your point","я понимаю вашу мысль"],["it's a matter of","это вопрос"],["it comes down to","всё сводится к"],
+  ["it turns out","выясняется"],["it's not worth it","не стоит того"],["it's no big deal","ничего страшного"],["it's about time","давно пора"],
+  ["it's high time","самое время"],["it takes two to tango","один в поле не воин"],["it's none of your business","это не твоё дело"],["I can't help it","я ничего не могу с этим поделать"],
+  ["I couldn't care less","мне всё равно"],["I'm in two minds","я колеблюсь"],["I'm looking forward to it","жду с нетерпением"],["I'm on my way","я уже в пути"],
+  ["I'm up for it","я не против"],["count me in","считай меня с вами"],["count me out","без меня"],["you name it","что угодно"],
+  ["says who","а кто сказал"],["get in touch","связаться"],["get back to normal","вернуться в норму"],["get the wrong end of the stick","неправильно понять"],
+  ["get on someone's nerves","действовать на нервы"],["get something off your chest","выговориться"],["get your act together","взять себя в руки"],["get used to","привыкнуть к"],
+  ["give it a go","попробовать"],["give someone a hand","помочь"],["give someone a ring","позвонить"],["go for it","действуй"],
+  ["go out of your way","из кожи вон лезть"],["go over the top","перегнуть палку"],["go with the flow","плыть по течению"],["go to great lengths","пойти на всё"],
+  ["have a say","иметь право голоса"],["have a point","быть правым"],["have nothing to do with","не иметь отношения к"],["have your hands full","быть по уши в делах"],
+  ["have a word with","поговорить с"],["keep an open mind","сохранять непредвзятость"],["keep calm","сохранять спокойствие"],["keep it up","так держать"],
+  ["keep your word","держать слово"],["keep your fingers crossed","держать кулачки"],["let it go","отпустить ситуацию"],["let someone know","дать знать"],
+  ["look the other way","отвернуться"],["lose your mind","сойти с ума"],["lose sight of","упустить из виду"],["make a fuss","поднимать шум"],
+  ["make a point of","взять за правило"],["make an effort","прилагать усилия"],["make do with","обходиться"],["make it up to someone","загладить вину"],
+  ["make progress","добиваться прогресса"],["make room for","освободить место для"],["make sure","убедиться"],["make allowances","делать скидку"],
+  ["pay a visit","навестить"],["pay respect","отдавать дань уважения"],["play it safe","не рисковать"],["play fair","играть честно"],
+  ["pull your weight","вносить свой вклад"],["put it off","откладывать"],["put things into perspective","взглянуть на вещи трезво"],["put your mind to it","сосредоточиться"],
+  ["rack your brains","ломать голову"],["read between the lines","читать между строк"],["run late","опаздывать"],["run out of steam","выдохнуться"],
+  ["see it through","довести до конца"],["see the light","прозреть"],["set the record straight","расставить точки над i"],["settle a score","свести счёты"],
+  ["sleep on it","утро вечера мудренее"],["speak up","говорить громче"],["stay in the loop","быть в курсе"],["stand a chance","иметь шанс"],
+  ["take a break","сделать перерыв"],["take a stand","занять позицию"],["take for granted","принимать как должное"],["take it personally","принимать на свой счёт"],
+  ["take part in","принимать участие"],["take pride in","гордиться"],["take someone's word for it","поверить на слово"],["take turns","делать по очереди"],
+  ["talk shop","говорить о работе"],["tell the difference","видеть разницу"],["throw a party","устроить вечеринку"],["turn a deaf ear","пропускать мимо ушей"],
+  ["turn your back on","отвернуться от"],["wait and see","поживём увидим"],["watch your step","будь осторожен"],["wrap your head around","осмыслить"],
+  ["you only live once","живём один раз"],["your call","тебе решать"],["the sky is the limit","предела нет"],
+];
+
+const MAX_ATOMS   = 18;  // сколько атомов помещается в кольцо (при заполнении — проигрыш)
+const START_ATOMS = 6;   // сколько атомов в кольце в начале игры
+const PLUS_CHANCE = 6;   // «+» выпадает примерно 1 раз из N
+const FORCE_PLUS_AFTER = 8; // «+» точно выпадет, если не было так много ходов подряд
+const MINUS_CHANCE = 16; // «−» выпадает примерно 1 раз из N (когда кольцо почти полное — вдвое чаще)
+const BLACK_CHANCE = 22; // чёрный «+» выпадает примерно 1 раз из N
+
+const TRANSLATE_MS = 1000; // через сколько мс после слова появляется перевод
+const HOLD_MS      = 1500; // сколько мс слово с переводом остаётся на экране
+const HOLD_EXPR_MS = 3500; // то же для выражений (из нескольких слов) — на 2 секунды дольше
+const MIN_ACTIVE   = 8;    // минимум неизвестных слов, которые должны остаться в игре
+const SPEAK_WORDS  = false; // true — слово будет ещё и произноситься вслух по-английски
+
+/* =====================================================================
+   ДАЛЬШЕ — код игры
+   ===================================================================== */
+
+const $ = id => document.getElementById(id);
+const board = $('board'), centerEl = $('center'), marker = $('marker'), pop = $('wordPop');
+
+function readJSON(key, fallback) {
+  try { const v = JSON.parse(localStorage.getItem(key)); return v == null ? fallback : v; } catch (e) { return fallback; }
+}
+function writeJSON(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) {} }
+
+let ring = [];
+let next = null;
+let score = 0, over = false, uid = 0, sincePlus = 0;
+let rot = -Math.PI / 2;
+let pulseIds = [];
+let gameWords = [];      // слова, которые выпали в этой игре
+let bestAtStart = 0, overTimer = null;
+const els = new Map();
+
+let best = 0;
+try { best = +localStorage.getItem('atomasBest') || 0; } catch (e) {}
+
+/* ---------- слова ---------- */
+// t — категория: b2, c1, ex (выражения), my (свои слова)
+const WORDS = [].concat(
+  B2_RAW.map(([w, ru]) => ({ w, ru, t: 'b2' })),
+  C1_RAW.map(([w, ru]) => ({ w, ru, t: 'c1' })),
+  EXPR_RAW.map(([w, ru]) => ({ w, ru, t: 'ex' }))
+);
+
+// свои слова (хранятся в браузере)
+let custom = readJSON('atomasCustom', []);
+if (!Array.isArray(custom)) custom = [];
+custom = custom
+  .map(c => typeof c === 'string' ? { w: c, ru: '' } : c)
+  .filter(c => c && typeof c.w === 'string' && !WORDS.some(e => e.w === c.w));
+custom.forEach(c => WORDS.push({ w: c.w, ru: c.ru || '', t: 'my' }));
+
+// слова, которые я уже знаю — не выпадают
+let known = readJSON('atomasKnown', []);
+known = new Set(Array.isArray(known) ? known : []);
+
+// журнал показанных слов (сначала самые свежие)
+let seenLog = readJSON('atomasSeen', []);
+if (!Array.isArray(seenLog)) seenLog = [];
+
+// какие категории включены (B1 / B2 / выражения); свои слова включены всегда
+let cats = readJSON('atomasCats', {});
+if (!cats || typeof cats !== 'object' || Array.isArray(cats)) cats = {};
+const catOn = e => e.t === 'my' || cats[e.t] !== false;
+
+let ACTIVE = [];        // слова, которые участвуют в игре
+let ACTIVE_SET = new Set();
+let bag = [];           // «мешок»: слова выпадают в случайном порядке, без повторов, пока не кончатся
+let lastShown = '';
+
+function recomputeActive() {
+  ACTIVE = WORDS.filter(e => catOn(e) && !known.has(e.w));
+  if (ACTIVE.length < MIN_ACTIVE) ACTIVE = WORDS.slice();
+  ACTIVE_SET = new Set(ACTIVE.map(e => e.w));
+}
+
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function rebuildBag() {
+  bag = shuffle(ACTIVE.slice());
+  // чтобы слово не повторилось сразу подряд
+  if (bag.length > 1 && bag[bag.length - 1].w === lastShown) {
+    [bag[0], bag[bag.length - 1]] = [bag[bag.length - 1], bag[0]];
+  }
+}
+
+function pickWord() {
+  if (!bag.length) rebuildBag();
+  const item = bag.pop();
+  lastShown = item.w;
+  if (!gameWords.some(x => x.w === item.w)) gameWords.push(item);
+  seenLog = [item.w].concat(seenLog.filter(x => x !== item.w)).slice(0, 500);
+  writeJSON('atomasSeen', seenLog);
+  return item;
+}
+
+/* ---------- атомы ---------- */
+function elem(level) {
+  return {
+    sym: ELEMENTS[level] || ('E' + (level + 1)),
+    num: level + 1,
+    color: `hsl(${(level * 31 + 205) % 360} 60% 48%)`,
+  };
+}
+
+function newAtom(level, kind) { return { id: ++uid, level, kind }; } // kind: 'n' | 'plus' | 'minus' | 'black'
+
+function makeNext() {
+  if (sincePlus >= FORCE_PLUS_AFTER || Math.random() < 1 / PLUS_CHANCE) {
+    sincePlus = 0;
+    return newAtom(0, 'plus');
+  }
+  sincePlus++;
+  const boost = ring.length >= MAX_ATOMS - 4 ? 2 : 1;
+  if (ring.length >= 4 && Math.random() < boost / MINUS_CHANCE) return newAtom(0, 'minus');
+  if (ring.length >= 4 && Math.random() < boost / BLACK_CHANCE) return newAtom(0, 'black');
+  const maxL = ring.reduce((m, a) => a.kind === 'n' ? Math.max(m, a.level) : m, 0);
+  const lo = Math.max(0, maxL - 4);
+  const hi = Math.max(2, maxL - 1);
+  return newAtom(lo + Math.floor(Math.random() * (hi - lo + 1)), 'n');
+}
+
+const SPECIAL = { plus: '+', minus: '−', black: '+' };
+const SPECIAL_TITLE = {
+  plus: 'Плюс: сливает двух одинаковых соседей',
+  minus: 'Минус: вытащи атом из кольца',
+  black: 'Чёрный плюс: сливает любых двух соседей',
+};
+
+function paint(el, a, k) {
+  k = k || 1;
+  const mk = (cls, text) => { const s = document.createElement('span'); s.className = cls; s.textContent = text; return s; };
+  el.classList.remove('plus', 'minus', 'black');
+  if (a.kind === 'n') {
+    const i = elem(a.level);
+    el.style.background = i.color;
+    el.title = i.sym + ' · ' + i.num;
+    const s = mk('sym', i.sym);
+    const size = i.sym.length > 2 ? 3 : i.sym.length === 2 ? 3.8 : 4.6;
+    s.style.fontSize = `calc(var(--u) * ${size * k})`;
+    el.replaceChildren(s, mk('lvl', i.num));
+  } else {
+    el.classList.add(a.kind);
+    el.style.background = '';
+    el.title = SPECIAL_TITLE[a.kind];
+    const s = mk('sym', SPECIAL[a.kind]);
+    s.style.fontSize = `calc(var(--u) * ${6.5 * k})`;
+    el.replaceChildren(s);
+  }
+}
+
+function render() {
+  const n = ring.length, seen = new Set();
+  ring.forEach((a, k) => {
+    seen.add(a.id);
+    let el = els.get(a.id);
+    const ang = rot + 2 * Math.PI * k / n;
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'atom';
+      el.style.left = '50%'; el.style.top = '50%'; el.style.transform = 'scale(.3)';
+      board.appendChild(el);
+      els.set(a.id, el);
+      void el.offsetWidth;
+    }
+    paint(el, a, 1);
+    el.style.left = (50 + 36.5 * Math.cos(ang)) + '%';
+    el.style.top = (50 + 36.5 * Math.sin(ang)) + '%';
+    el.style.transform = 'scale(1)';
+    el.style.opacity = 1;
+  });
+  for (const [id, el] of els) {
+    if (!seen.has(id)) {
+      els.delete(id);
+      el.style.transform = 'scale(0)';
+      el.style.opacity = 0;
+      setTimeout(() => el.remove(), 300);
+    }
+  }
+  pulseIds.forEach(id => {
+    const el = els.get(id);
+    if (el) { el.classList.remove('pulse'); void el.offsetWidth; el.classList.add('pulse'); }
+  });
+  pulseIds = [];
+}
+
+function updateNext() {
+  paint(centerEl, next, 1.35);
+  let t;
+  if (next.kind === 'plus') t = 'В центре: «+» (сливает одинаковых соседей)';
+  else if (next.kind === 'minus') t = 'В центре: «−» — нажми на атом в кольце, чтобы вытащить его';
+  else if (next.kind === 'black') t = 'В центре: чёрный «+» (сливает любых двух соседей)';
+  else { const i = elem(next.level); t = 'В центре: ' + i.sym + ' (' + i.num + ')'; }
+  $('nextLine').textContent = t;
+}
+
+function updateHud() {
+  $('score').textContent = score;
+  $('best').textContent = best;
+  $('count').textContent = ring.length;
+  const seen = new Set(seenLog);
+  let got = 0;
+  ACTIVE.forEach(e => { if (seen.has(e.w)) got++; });
+  $('learned').textContent = got;
+  $('total').textContent = ACTIVE.length;
+}
+
+/* ---------- всплывающее слово с переводом ---------- */
+let popQ = [], popBusy = false, popTimer = null;
+
+function speak(text) {
+  if (!SPEAK_WORDS || !('speechSynthesis' in window)) return;
+  try {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'en-US'; u.rate = 0.9;
+    speechSynthesis.cancel();
+    speechSynthesis.speak(u);
+  } catch (e) {}
+}
+
+function showWord(item) {
+  popQ.push(item);
+  if (!popBusy) nextPop();
+}
+
+function nextPop() {
+  if (!popQ.length) { popBusy = false; return; }
+  popBusy = true;
+  const item = popQ.shift();
+  const fast = popQ.length > 0; // если подряд цепочка слияний — показываем быстрее
+  const en = document.createElement('div');
+  en.className = 'pw';
+  en.textContent = item.w;
+  const L = item.w.length;
+  const fs = L <= 8 ? 8 : L <= 11 ? 6.6 : L <= 15 ? 5.2 : L <= 22 ? 4.2 : 3.3;
+  en.style.fontSize = `calc(var(--u) * ${fs})`;
+  const ru = document.createElement('div');
+  ru.className = 'pr';
+  ru.textContent = item.ru || '';
+  pop.replaceChildren(en, ru);
+  pop.classList.add('show');
+  speak(item.w);
+  const delay = fast ? 600 : TRANSLATE_MS;
+  const isExpr = item.t === 'ex' || item.w.indexOf(' ') >= 0;
+  const hold = isExpr ? (fast ? 2200 : HOLD_EXPR_MS) : (fast ? 800 : HOLD_MS);
+  popTimer = setTimeout(() => {
+    ru.classList.add('show'); // через секунду — перевод
+    popTimer = setTimeout(() => {
+      pop.classList.remove('show');
+      popTimer = setTimeout(nextPop, 220);
+    }, item.ru ? hold : 300);
+  }, delay);
+}
+
+function clearPop() {
+  popQ = []; popBusy = false;
+  clearTimeout(popTimer);
+  pop.classList.remove('show');
+}
+
+/* ---------- последние слова ---------- */
+function buildLegend() {
+  const box = $('legend');
+  box.replaceChildren();
+  const byWord = new Map(WORDS.map(e => [e.w, e]));
+  let shown = 0;
+  for (const w of seenLog) {
+    const e = byWord.get(w);
+    if (!e) continue;
+    const d = document.createElement('div');
+    d.className = 'lg';
+    const en = document.createElement('span'); en.textContent = e.w;
+    d.appendChild(en);
+    if (e.ru) {
+      const ru = document.createElement('span'); ru.className = 'dim'; ru.textContent = ' — ' + e.ru;
+      d.appendChild(ru);
+    }
+    box.appendChild(d);
+    if (++shown >= 24) break;
+  }
+  $('legendTitle').style.display = shown ? '' : 'none';
+}
+
+/* ---------- игровая логика ---------- */
+
+// убрать атомы по индексам; кольцо не «прыгает» — первый оставшийся атом остаётся на своём месте
+function removeIdx(set) {
+  const n0 = ring.length;
+  let j = 0;
+  while (j < n0 && set.has(j)) j++;
+  if (j >= n0) { ring = []; return; }
+  rot += 2 * Math.PI * j / n0;
+  ring = ring.filter((_, i) => !set.has(i));
+}
+
+// Слияние вокруг «+» на позиции idx (с цепной реакцией)
+function resolve(idx) {
+  const n0 = ring.length;
+  rot += 2 * Math.PI * idx / n0;
+  ring = ring.slice(idx).concat(ring.slice(0, idx));
+  let chain = 0;
+  while (ring.length >= 3) {
+    const c = ring[0], l = ring[ring.length - 1], r = ring[1];
+    if (l.kind !== 'n' || r.kind !== 'n') break;
+    if (c.kind !== 'black' && l.level !== r.level) break; // чёрный плюс сливает любых соседей
+    chain++;
+    const lvl = c.kind === 'black' ? Math.max(l.level, r.level) + 1
+              : c.kind === 'plus' ? l.level + 1
+              : Math.max(c.level, l.level) + 1;
+    c.kind = 'n'; c.level = lvl;
+    ring = [c].concat(ring.slice(2, ring.length - 1));
+    score += 10 * (lvl + 1) * chain;
+    pulseIds.push(c.id);
+    showWord(pickWord()); // каждое слияние — новое случайное слово
+  }
+}
+
+function settle() {
+  let again = true;
+  while (again) {
+    again = false;
+    const n = ring.length;
+    if (n < 3) break;
+    for (let i = 0; i < n; i++) {
+      if (ring[i].kind !== 'plus' && ring[i].kind !== 'black') continue;
+      const l = ring[(i - 1 + n) % n], r = ring[(i + 1) % n];
+      if (l.kind === 'n' && r.kind === 'n' && (ring[i].kind === 'black' || l.level === r.level)) {
+        resolve(i); again = true; break;
+      }
+    }
+  }
+}
+
+function gapIndex(theta) {
+  const n = ring.length;
+  if (n === 0) return 0;
+  let bestK = 0, bd = Infinity;
+  for (let k = 0; k < n; k++) {
+    const a = rot + 2 * Math.PI * k / n;
+    let d = (theta - a) % (2 * Math.PI);
+    if (d < 0) d += 2 * Math.PI;
+    if (d < bd) { bd = d; bestK = k; }
+  }
+  return bestK + 1;
+}
+
+function nearestAtom(theta) {
+  const n = ring.length;
+  let bestK = 0, bd = Infinity;
+  for (let k = 0; k < n; k++) {
+    const a = rot + 2 * Math.PI * k / n;
+    const d = Math.abs((((theta - a) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI);
+    if (d < bd) { bd = d; bestK = k; }
+  }
+  return bestK;
+}
+
+function afterTurn() {
+  buildLegend();
+  if (score > best) {
+    best = score;
+    try { localStorage.setItem('atomasBest', best); } catch (e) {}
+  }
+  if (ring.length >= MAX_ATOMS && !over) {
+    over = true; // ввод заблокирован; экран конца игры появится через полторы секунды,
+    clearTimeout(overTimer); // чтобы успеть увидеть последнее слово
+    overTimer = setTimeout(showGameOver, 1600);
+  }
+  render(); updateNext(); updateHud();
+}
+
+function showGameOver() {
+  $('finalScore').textContent = score;
+  $('finalBest').textContent = best;
+  $('newRecord').style.display = score > bestAtStart ? '' : 'none';
+  $('goCount').textContent = gameWords.length;
+  const box = $('goWords');
+  box.replaceChildren();
+  gameWords.forEach(e => {
+    const d = document.createElement('div');
+    d.className = 'gw';
+    const en = document.createElement('b'); en.textContent = e.w;
+    d.appendChild(en);
+    if (e.ru) d.appendChild(document.createTextNode(' — ' + e.ru));
+    box.appendChild(d);
+  });
+  $('goWordsWrap').style.display = gameWords.length ? '' : 'none';
+  $('over').classList.remove('hidden');
+}
+
+function place(idx) {
+  if (over) return;
+  ring.splice(idx, 0, next);
+  settle();
+  next = makeNext();
+  afterTurn();
+}
+
+// «Минус»: вытащить атом из кольца, он становится центральным
+function takeAtom(k) {
+  if (over || !ring.length) return;
+  const a = ring[k];
+  removeIdx(new Set([k]));
+  next = a;
+  settle();
+  afterTurn();
+}
+
+function pointerAngle(e) {
+  const r = board.getBoundingClientRect();
+  const dx = e.clientX - (r.left + r.width / 2);
+  const dy = e.clientY - (r.top + r.height / 2);
+  return { dist: Math.hypot(dx, dy) / r.width, theta: Math.atan2(dy, dx) };
+}
+
+board.addEventListener('click', e => {
+  if (over) return;
+  const p = pointerAngle(e);
+  if (p.dist < 0.13) return;
+  if (next.kind === 'minus') { takeAtom(nearestAtom(p.theta)); return; }
+  place(gapIndex(p.theta));
+});
+
+board.addEventListener('pointermove', e => {
+  if (over || !ring.length || e.pointerType === 'touch') { marker.style.opacity = 0; return; }
+  const p = pointerAngle(e);
+  if (p.dist < 0.13) { marker.style.opacity = 0; return; }
+  const n = ring.length;
+  const minus = next.kind === 'minus';
+  const ang = minus
+    ? rot + 2 * Math.PI * nearestAtom(p.theta) / n
+    : rot + 2 * Math.PI * (gapIndex(p.theta) - 1) / n + Math.PI / n;
+  marker.classList.toggle('big', minus);
+  marker.style.left = (50 + 36.5 * Math.cos(ang)) + '%';
+  marker.style.top = (50 + 36.5 * Math.sin(ang)) + '%';
+  marker.style.opacity = 1;
+});
+board.addEventListener('pointerleave', () => { marker.style.opacity = 0; });
+
+/* ---------- панель «Мои слова» ---------- */
+let filterMode = 'all', query = '', panelNote = '';
+
+function refreshPool() {
+  recomputeActive();
+  rebuildBag();
+  updateHud();
+  buildPanel();
+}
+
+function toggleKnown(w) {
+  if (known.has(w)) {
+    known.delete(w);
+    panelNote = '';
+  } else {
+    const left = WORDS.filter(e => catOn(e) && !known.has(e.w) && e.w !== w).length;
+    if (left < MIN_ACTIVE) {
+      panelNote = 'В игре должно остаться минимум ' + MIN_ACTIVE + ' неизвестных слов.';
+      buildPanel();
+      return;
+    }
+    known.add(w);
+    panelNote = '';
+  }
+  writeJSON('atomasKnown', [...known]);
+  refreshPool(); // изменения работают сразу, перезапускать игру не нужно
+}
+
+// Разбор текста: «слово - перевод» (по строкам или через «;»), либо просто слова через запятую/пробел
+function parseEntries(text) {
+  const out = [];
+  text.split(/[\n;]+/).forEach(chunk => {
+    chunk = chunk.trim();
+    if (!chunk) return;
+    const m = chunk.match(/^([A-Za-z][A-Za-z'’ -]*?)\s*(?:[=:]|\s[-–—]\s)\s*(.+)$/);
+    if (m) { out.push({ raw: m[1], ru: m[2].trim() }); return; }
+    chunk.split(/[\s,]+/).forEach(p => { if (p) out.push({ raw: p, ru: '' }); });
+  });
+  return out;
+}
+
+function addWords(text) {
+  const added = [], updated = [], skipped = [];
+  parseEntries(text).forEach(({ raw, ru }) => {
+    const w = raw.toLowerCase().replace(/’/g, "'").replace(/\s+/g, ' ').replace(/^[^a-z]+|[^a-z]+$/g, '');
+    if (!/^[a-z][a-z' -]{1,39}$/.test(w)) { skipped.push(raw + ' (только английские буквы, 2–40 символов)'); return; }
+    const ex = WORDS.find(e => e.w === w);
+    if (ex) {
+      if (!ex.ru && ru) {
+        ex.ru = ru;
+        const c = custom.find(c => c.w === w);
+        if (c) c.ru = ru;
+        updated.push(w);
+      } else skipped.push(w + ' (уже есть)');
+      return;
+    }
+    WORDS.push({ w, ru, t: 'my' });
+    custom.push({ w, ru });
+    added.push(w);
+  });
+  panelNote =
+    (added.length ? 'Добавлено: ' + added.join(', ') + '. ' : '') +
+    (updated.length ? 'Перевод добавлен: ' + updated.join(', ') + '. ' : '') +
+    (skipped.length ? 'Не добавлено: ' + skipped.join('; ') + '.' : '');
+  if (added.length || updated.length) {
+    writeJSON('atomasCustom', custom);
+    filterMode = 'all'; query = ''; $('wpSearch').value = '';
+    refreshPool();
+    return true;
+  }
+  buildPanel();
+  return false;
+}
+
+function removeCustom(w) {
+  custom = custom.filter(c => c.w !== w);
+  const i = WORDS.findIndex(e => e.w === w);
+  if (i >= 0) WORDS.splice(i, 1);
+  known.delete(w);
+  writeJSON('atomasKnown', [...known]);
+  writeJSON('atomasCustom', custom);
+  panelNote = 'Слово «' + w + '» удалено.';
+  refreshPool();
+  buildLegend();
+}
+
+function buildPanel() {
+  const list = $('wpList');
+  const knownCount = WORDS.filter(e => known.has(e.w)).length;
+  $('wpCount').textContent = 'Всего: ' + WORDS.length + ' · знаю: ' + knownCount +
+    ' · выпадает в игре: ' + ACTIVE.length;
+  $('wpNote').textContent = panelNote;
+  document.querySelectorAll('.wpc').forEach(b => b.classList.toggle('on', cats[b.dataset.c] !== false));
+  document.querySelectorAll('.wpf').forEach(b => b.classList.toggle('on', b.dataset.mode === filterMode));
+
+  const q = query.trim().toLowerCase();
+  list.replaceChildren();
+  WORDS.forEach(e => {
+    const k = known.has(e.w);
+    if (filterMode === 'known' && !k) return;
+    if (filterMode === 'unknown' && k) return;
+    if (q && !e.w.toLowerCase().includes(q) && !(e.ru || '').toLowerCase().includes(q)) return;
+    const b = document.createElement('button');
+    b.className = 'wd' + (k ? ' known' : '') + (catOn(e) ? '' : ' off');
+    const en = document.createElement('span'); en.className = 'en'; en.textContent = (k ? '✓ ' : '') + e.w;
+    b.appendChild(en);
+    if (e.ru) {
+      const ru = document.createElement('span'); ru.className = 'ru'; ru.textContent = e.ru;
+      b.appendChild(ru);
+    }
+    if (custom.some(c => c.w === e.w)) {
+      b.classList.add('mine');
+      b.title = 'Моё слово';
+      const x = document.createElement('span');
+      x.className = 'del'; x.textContent = '×'; x.title = 'Удалить слово';
+      x.addEventListener('click', ev => { ev.stopPropagation(); removeCustom(e.w); });
+      b.appendChild(x);
+    }
+    b.addEventListener('click', () => toggleKnown(e.w));
+    list.appendChild(b);
+  });
+  if (!list.childNodes.length) {
+    const p = document.createElement('span');
+    p.style.opacity = .6; p.textContent = 'Ничего не найдено';
+    list.appendChild(p);
+  }
+}
+
+function toggleCat(c) {
+  const nextCats = Object.assign({}, cats);
+  nextCats[c] = cats[c] === false; // включено -> выключить, выключено -> включить
+  const left = WORDS.filter(e => (e.t === 'my' || nextCats[e.t] !== false) && !known.has(e.w)).length;
+  if (left < MIN_ACTIVE) {
+    panelNote = 'В игре должно остаться минимум ' + MIN_ACTIVE + ' неизвестных слов.';
+    buildPanel();
+    return;
+  }
+  cats = nextCats;
+  writeJSON('atomasCats', cats);
+  panelNote = '';
+  refreshPool();
+}
+document.querySelectorAll('.wpc').forEach(b => b.addEventListener('click', () => toggleCat(b.dataset.c)));
+
+document.querySelectorAll('.wpf').forEach(b => b.addEventListener('click', () => {
+  filterMode = b.dataset.mode; buildPanel();
+}));
+$('wpSearch').addEventListener('input', e => { query = e.target.value; buildPanel(); });
+$('wpReset').addEventListener('click', () => {
+  known.clear(); writeJSON('atomasKnown', []); panelNote = ''; refreshPool();
+});
+$('wpAddBtn').addEventListener('click', () => {
+  if (addWords($('wpAdd').value)) $('wpAdd').value = '';
+});
+
+/* ---------- запуск ---------- */
+function setScale() { board.style.setProperty('--u', (board.clientWidth / 100) + 'px'); }
+window.addEventListener('resize', setScale);
+
+function start() {
+  for (const el of els.values()) el.remove();
+  els.clear();
+  clearPop();
+  clearTimeout(overTimer);
+  gameWords = []; bestAtStart = best;
+  ring = []; score = 0; over = false; sincePlus = 0; rot = -Math.PI / 2; pulseIds = [];
+  for (let i = 0; i < START_ATOMS; i++) ring.push(newAtom(Math.floor(Math.random() * 3), 'n'));
+  next = makeNext();
+  $('over').classList.add('hidden');
+  buildLegend();
+  render(); updateNext(); updateHud();
+}
+
+$('title').textContent = GAME_TITLE;
+document.title = GAME_TITLE;
+$('max').textContent = MAX_ATOMS;
+$('restart').addEventListener('click', start);
+$('again').addEventListener('click', start);
+recomputeActive();
+rebuildBag();
+buildPanel();
+setScale();
+start();
+</script>
+</body>
+</html>
